@@ -42,9 +42,11 @@ final class EdgeBlurView extends View {
      * faded in a little further up, so the blur builds up smoothly instead of a single blurred
      * copy fading over sharp content (which shows both at once where it ends).
      */
-    private static final float[] TOP_RADII_DP = {1.5f, 4f, 9f, 16f};
+    private static final float[] TOP_RADII_DP = {3.5f, 14f};
     /** Where each level fades in, as fractions of the tail below the header (0 = its open end). */
-    private static final float[][] TOP_RAMPS = {{0f, 0.4f}, {0.15f, 0.6f}, {0.35f, 0.85f}, {0.55f, 1f}};
+    private static final float[][] TOP_RAMPS = {{0f, 0.55f}, {0.35f, 1f}};
+    /** Downsample factor for recording and blurring the edge strip (huge GPU fillrate win). */
+    private static final float SCALE = 0.35f;
     /**
      * Room recorded past the tail's open end, so the blurs there average real content instead of
      * the recording's clamped last row (which smeared into a visible line where the blur ends).
@@ -161,16 +163,20 @@ final class EdgeBlurView extends View {
         if (backdrop == null) {
             backdrop = new RenderNode("LiquidGlassEdgeBlur");
             backdrop.setUseCompositingLayer(true, null);
-            blur = RenderEffect.createBlurEffect(blurRadiusPx, blurRadiusPx, Shader.TileMode.CLAMP);
+            int scaledBlur = Math.max(1, Math.round(blurRadiusPx * SCALE));
+            blur = RenderEffect.createBlurEffect(scaledBlur, scaledBlur, Shader.TileMode.CLAMP);
         }
 
         float originX = getLeft() + getTranslationX();
         float originY = getTop() + getTranslationY();
         // The top variant records a little further down than it draws (see TOP_PAD_DP).
         int rh = atTop ? h + Math.round(TOP_PAD_DP * density) : h;
-        backdrop.setPosition(0, 0, w, rh);
-        RecordingCanvas rc = backdrop.beginRecording(w, rh);
+        int nw = Math.max(1, Math.round(w * SCALE));
+        int nrh = Math.max(1, Math.round(rh * SCALE));
+        backdrop.setPosition(0, 0, nw, nrh);
+        RecordingCanvas rc = backdrop.beginRecording(nw, nrh);
         try {
+            rc.scale(SCALE, SCALE);
             rc.translate(-originX, -originY);
             for (int i = 0; i < index; i++) {
                 View child = parent.getChildAt(i);
@@ -193,39 +199,47 @@ final class EdgeBlurView extends View {
             backdrop.endRecording();
         }
         if (atTop) {
-            drawLevels(canvas, w, h, rh);
+            drawLevels(canvas, w, h, nw, nrh);
             return;
         }
         backdrop.setRenderEffect(blur);
 
         // Fade the blurred copy in from the top so the blur ramps up progressively.
         int layer = canvas.saveLayer(0, 0, w, h, null);
+        int s = canvas.save();
+        canvas.scale(w / (float) nw, rh / (float) nrh);
         canvas.drawRenderNode(backdrop);
+        canvas.restoreToCount(s);
         canvas.drawRect(0, 0, w, h, maskPaint);
         canvas.restoreToCount(layer);
     }
 
     /** Light to strong: each level covers the one before it where it has fully faded in. */
-    private void drawLevels(Canvas canvas, int w, int h, int rh) {
+    private void drawLevels(Canvas canvas, int w, int h, int nw, int nrh) {
         if (levels == null) {
             levels = new RenderNode[TOP_RADII_DP.length];
             for (int i = 0; i < levels.length; i++) {
                 levels[i] = new RenderNode("LiquidGlassEdgeBlurLevel" + i);
-                float r = TOP_RADII_DP[i] * density;
+                float r = Math.max(1f, TOP_RADII_DP[i] * density * SCALE);
                 levels[i].setRenderEffect(RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP));
             }
         }
+        float sx = w / (float) nw;
+        float sy = (h + Math.round(TOP_PAD_DP * density)) / (float) nrh;
         for (int i = 0; i < levels.length; i++) {
             RenderNode level = levels[i];
-            level.setPosition(0, 0, w, rh);
-            RecordingCanvas rc = level.beginRecording(w, rh);
+            level.setPosition(0, 0, nw, nrh);
+            RecordingCanvas rc = level.beginRecording(nw, nrh);
             try {
                 rc.drawRenderNode(backdrop);
             } finally {
                 level.endRecording();
             }
             int layer = canvas.saveLayer(0, 0, w, h, null);
+            int s = canvas.save();
+            canvas.scale(sx, sy);
             canvas.drawRenderNode(level);
+            canvas.restoreToCount(s);
             canvas.drawRect(0, 0, w, h, levelMasks[i]);
             canvas.restoreToCount(layer);
         }

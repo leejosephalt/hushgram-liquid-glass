@@ -1327,9 +1327,30 @@ public final class GlassTabBar {
         }
     }
 
+    private static boolean southstarBarActive() {
+        try {
+            return app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.barActive();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static boolean southstarFrostedAsLiquid() {
+        try {
+            return app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.frostedAsLiquid();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     static void apply(Activity activity) {
         try {
             if (!Utils.settingsReady()) return;
+            if (southstarBarActive()) {
+                // Yield completely to southstar21's Liquid Glass bar so the two never fight over tab_bar.
+                forget(activity);
+                return;
+            }
             if (!Settings.GLASS_TAB_BAR.get()) {
                 // Instagram's own bar can still slide across its tabs (#201) and hide as you scroll (#343).
                 PlainTabSlide.apply(activity);
@@ -1475,7 +1496,7 @@ public final class GlassTabBar {
      */
     public static void heightsTold() {
         try {
-            if (!Utils.settingsReady() || HushgramPause.isPaused()) return;
+            if (southstarBarActive() || !Utils.settingsReady() || HushgramPause.isPaused()) return;
             Activity activity = front.get();
             if (activity == null) return;
             for (Map.Entry<View, WeakReference<Glass>> entry : applied.entrySet()) {
@@ -1496,7 +1517,7 @@ public final class GlassTabBar {
     /** The floating glass bar the front activity shows, or null. */
     @Nullable
     private static Glass floatingGlassInFront() {
-        if (!Utils.settingsReady() || HushgramPause.isPaused()) return null;
+        if (southstarBarActive() || !Utils.settingsReady() || HushgramPause.isPaused()) return null;
         Activity activity = front.get();
         if (activity == null) return null;
         for (Map.Entry<View, WeakReference<Glass>> entry : applied.entrySet()) {
@@ -1869,11 +1890,15 @@ public final class GlassTabBar {
 
     /** Whether the glass tab bar is switched on and HushGram isn't paused. Home's see-through top bar takes its sheen then (#513). */
     public static boolean onNow() {
-        return Utils.settingsReady() && Settings.GLASS_TAB_BAR.get() && !HushgramPause.isPaused();
+        if (!Utils.settingsReady() || HushgramPause.isPaused()) return false;
+        if (southstarFrostedAsLiquid()) return true;
+        return !southstarBarActive() && Settings.GLASS_TAB_BAR.get();
     }
 
     /** Whether the glass tab bar's rim bends what's behind it now (#369, #391). Home's see-through top bar bends with it (#513). */
     public static boolean bendsNow() {
+        if (!Utils.settingsReady() || HushgramPause.isPaused()) return false;
+        if (southstarFrostedAsLiquid()) return true;
         return onNow() && Settings.GLASS_TAB_BAR_REFRACT.isAvailable() && Settings.GLASS_TAB_BAR_REFRACT.get();
     }
 

@@ -79,6 +79,29 @@ final class LiquidGlassCategory {
         if (!offered(build)) return;
         PreferenceCategory glass = category(screen, L10n.t("Liquid glass"), SettingsIcons.LIQUID_GLASS,
                 L10n.t("Glass and blur on the tab bar, Home, chats, sheets and Reels."));
+        if (app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.isIncluded()) {
+            android.preference.SwitchPreference allRow = new HushgramPreferenceFragment.Toggle(context);
+            allRow.setPersistent(false);
+            allRow.setTitle("Apply Liquid Glass everywhere");
+            allRow.setSummary("Turns on Liquid Glass across the tab bar, header, buttons, Reels, share/comments sheets, and chat/story glass (and disables HushGram's clashing tab bar). Restart Instagram after toggling.");
+            allRow.setChecked(app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.APPLY_ALL_LIQUID_GLASS.get());
+            allRow.setOnPreferenceChangeListener((pref, val) -> {
+                app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.APPLY_ALL_LIQUID_GLASS.set(Boolean.TRUE.equals(val));
+                return true;
+            });
+            glass.addPreference(allRow);
+
+            android.preference.SwitchPreference frostedRow = new HushgramPreferenceFragment.Toggle(context);
+            frostedRow.setPersistent(false);
+            frostedRow.setTitle("Frosted glass as Liquid Glass");
+            frostedRow.setSummary("Upgrades frosted glass buttons, share/comments sheets, and chat/story bars to refracting Liquid Glass.");
+            frostedRow.setChecked(app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.FROSTED_AS_LIQUID.get());
+            frostedRow.setOnPreferenceChangeListener((pref, val) -> {
+                app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.FROSTED_AS_LIQUID.set(Boolean.TRUE.equals(val));
+                return true;
+            });
+            glass.addPreference(frostedRow);
+        }
         if (build.contains(PatchFamily.GLASS_TAB_BAR)) tabBar(glass, context);
         if (build.contains(PatchFamily.GLASS_TAB_BAR)) screens(glass, context);
         if (build.contains(PatchFamily.HOME_TOP_BAR)) {

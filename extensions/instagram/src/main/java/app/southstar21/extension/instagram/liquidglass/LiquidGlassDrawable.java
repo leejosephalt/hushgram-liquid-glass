@@ -603,8 +603,11 @@ final class LiquidGlassDrawable extends Drawable {
             // Only the tint moved (it eases over frames): update the uniform and wrap the same
             // shader again, leaving the blur effect alone. The RenderEffect has to be recreated
             // for a changed uniform to be picked up.
+            float gt = glintTilt();
             if (glassEffect != null && shader != null
-                    && (appliedTint != tint || appliedGlint != glintTilt())) {
+                    && (Math.abs(appliedTint - tint) >= 0.008f
+                    || (Float.isNaN(appliedGlint) != Float.isNaN(gt))
+                    || (!Float.isNaN(gt) && Math.abs(appliedGlint - gt) >= 0.015f))) {
                 appliedTint = tint;
                 shader.setFloatUniform("tint", tintR, tintG, tintB, tint);
                 applyGlint(w - 2f * pad, h - 2f * pad, radius);

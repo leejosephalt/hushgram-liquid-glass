@@ -73,6 +73,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
     private boolean relaidOut;
     private int skippedFrames;
     private boolean barWasShown = true;
+    private long lastGlassInvalidateAt;
     private static final int MAX_SKIPPED_FRAMES = 2;
     /** The selected tab last frame, to notice a page switch. */
     private View lastTab;
@@ -220,9 +221,12 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                 snapshots.update(snapshotRegion);
             }
             if (bar.getVisibility() == View.VISIBLE && !solid) {
-                // Content behind the bar may have changed this frame. Invalidating during
-                // pre-draw folds the redraw into the current frame instead of scheduling a new one.
-                glass.invalidateSelf();
+                long nowMs = android.os.SystemClock.uptimeMillis();
+                // Full frame rate while interacting, scrolling/shrinking, or relaid out; ~30Hz catch-up otherwise.
+                if (preview || relaidOut || lens.isDragging() || lens.isAnimating() || nowMs - lastGlassInvalidateAt >= 32) {
+                    lastGlassInvalidateAt = nowMs;
+                    glass.invalidateSelf();
+                }
             }
             lens.sync();
             View tab = lens.selectedTabView();

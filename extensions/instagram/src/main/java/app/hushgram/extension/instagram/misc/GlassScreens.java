@@ -202,7 +202,8 @@ public final class GlassScreens {
     }
 
     static boolean homeButtonsOn() {
-        return wanted(Settings.GLASS_HOME_BUTTONS);
+        return wanted(Settings.GLASS_HOME_BUTTONS)
+                && !app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.headerButtonsActive();
     }
 
     static boolean storyEdgesOn() {
@@ -210,15 +211,20 @@ public final class GlassScreens {
     }
 
     static boolean reelEdgesOn() {
-        return wanted(Settings.GLASS_REEL_EDGES);
+        return wanted(Settings.GLASS_REEL_EDGES)
+                && !app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.reelsBlurActive();
     }
 
     static boolean screenEdgesOn() {
-        return wanted(Settings.GLASS_SCREEN_EDGES);
+        return wanted(Settings.GLASS_SCREEN_EDGES)
+                && !app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.barActive()
+                && !app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.headerBlurActive();
     }
 
     static boolean sheetsOn() {
-        return wanted(Settings.GLASS_SHEETS);
+        return wanted(Settings.GLASS_SHEETS)
+                && !app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.shareMenuActive()
+                && !app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.commentsActive();
     }
 
     static boolean activityEdgesOn() {

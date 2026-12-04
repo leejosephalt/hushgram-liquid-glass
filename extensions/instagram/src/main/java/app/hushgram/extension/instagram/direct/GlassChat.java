@@ -642,7 +642,9 @@ public final class GlassChat {
             }
             if (radius <= 0f) return;
             shape(x, y, radius);
-            fill.setColor(night ? FILL_DARK : FILL_LIGHT);
+            boolean liquid = app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.frostedAsLiquid();
+            fill.setColor(liquid ? (night ? 0x12ffffff : 0x48ffffff) : (night ? FILL_DARK : FILL_LIGHT));
+            rim.setStrokeWidth(Math.max(1f, (liquid ? 1.35f : 1f) * density));
             canvas.drawCircle(x, y, radius, fill);
             canvas.drawCircle(x, y, radius, sheen);
             canvas.drawCircle(x, y, radius - rim.getStrokeWidth() / 2f, rim);

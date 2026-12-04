@@ -5,3 +5,4 @@ import app.morphe.patches.shared.compat.AppCompatibilities
 object Constants {
     val COMPATIBILITY_INSTAGRAM = AppCompatibilities.instagram().first()
 }
+

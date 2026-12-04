@@ -21,7 +21,7 @@ import android.view.Window;
  * window just above the pill (the content about to scroll underneath) a few times a second.
  */
 final class BackdropSampler {
-    private static final long INTERVAL_MS = 250;
+    private static final long INTERVAL_MS = 600;
 
     interface Listener {
         void onLuminance(float luminance);

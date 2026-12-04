@@ -844,7 +844,7 @@ final class LiquidGlassLens extends View {
 
     // region Animation
 
-    private boolean isAnimating() {
+    boolean isAnimating() {
         return returnAt != 0 || !x.isAtRest() || !press.isAtRest() || !width.isAtRest() || !minimize.isAtRest() || !hold.isAtRest()
                 || !rubber.isAtRest() || pendingClick != null
                 || southstar21 && (!dropScaleX.isAtRest() || !dropScaleY.isAtRest() || !squash.isAtRest()

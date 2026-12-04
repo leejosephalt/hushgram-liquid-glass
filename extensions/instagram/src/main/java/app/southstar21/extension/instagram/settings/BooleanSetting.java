@@ -3,9 +3,11 @@ package app.southstar21.extension.instagram.settings;
 import android.content.SharedPreferences;
 
 import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 
 public final class BooleanSetting extends Setting {
     private final Callable<Boolean> defaultValue;
+    private Consumer<Boolean> onChanged;
 
     /**
      * @param defaultValue evaluated lazily, so it can come from a patch option
@@ -35,7 +37,18 @@ public final class BooleanSetting extends Setting {
         return prefs == null ? getDefault() : prefs.getBoolean(key, getDefault());
     }
 
+    public BooleanSetting onChanged(Consumer<Boolean> listener) {
+        this.onChanged = listener;
+        return this;
+    }
+
     public void set(boolean value) {
         Settings.preferences().edit().putBoolean(key, value).apply();
+        if (onChanged != null) {
+            try {
+                onChanged.accept(value);
+            } catch (Throwable ignored) {
+            }
+        }
     }
 }

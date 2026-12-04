@@ -118,17 +118,7 @@ public final class LiquidGlassNavBarPatch {
      * stored, so later updates and resetting don't flip it.
      */
     private static boolean solidByDefault() {
-        Boolean solid = app.southstar21.extension.instagram.settings.Settings.decideOnce(
-                "liquid_glass_solid_default", () -> {
-                    android.content.Context context =
-                            app.southstar21.extension.instagram.settings.Settings.applicationOrNull();
-                    if (context == null) throw new IllegalStateException("No application yet");
-                    android.content.pm.PackageInfo info =
-                            context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
-                    // Never updated since it was installed: a fresh install.
-                    return info.lastUpdateTime - info.firstInstallTime < 1000;
-                });
-        return solid == null || solid;
+        return false;
     }
     static final BooleanSetting TILT_LIGHT = new BooleanSetting("liquid_glass_tilt_light",
             "Tilt light", "The glass catches the light as you tilt the phone.", false, false)
@@ -157,6 +147,17 @@ public final class LiquidGlassNavBarPatch {
     static final BooleanSetting HAPTICS = new BooleanSetting("liquid_glass_haptics",
             "Haptics", "A tick when the selection glides over a tab.", false, true)
             .help("A light tick each time the selection glides over another tab while you drag it.");
+    public static final BooleanSetting FROSTED_AS_LIQUID = new BooleanSetting("liquid_glass_frosted_as_liquid",
+            "Frosted glass as Liquid Glass",
+            "Upgrades frosted glass buttons, share/comments sheets, and chat/story bars to refracting Liquid Glass.",
+            false, true)
+            .help("Turns plain frosted-blur surfaces (header buttons, share & comments sheets, sheet pills, and HushGram's chat/story glass bars) into real AGSL refracting Liquid Glass with clearer glass, edge refraction, and a specular rim.");
+    public static final BooleanSetting APPLY_ALL_LIQUID_GLASS = new BooleanSetting("liquid_glass_apply_all",
+            "Apply Liquid Glass everywhere",
+            "Turns on Liquid Glass across every supported bar, header, button, sheet, Reel, and chat surface at once.",
+            true, false)
+            .help("One switch to enable Liquid Glass everywhere: floating Liquid Glass tab bar, header blur & glass buttons, Reels glass, share & comments sheets, frosted-to-Liquid upgrade, and HushGram's chat/story/menu glass (while keeping HushGram's clashing tab bar off). Restart Instagram after toggling.")
+            .onChanged(LiquidGlassNavBarPatch::applyEverywhere);
 
     public static final PatchSettings SETTINGS = new PatchSettings("liquid_glass",
             "Navigation bar",
@@ -209,6 +210,9 @@ public final class LiquidGlassNavBarPatch {
             "Liquid Glass",
             "iOS 26 style glass on the header, Reels, the share menu and comments.",
             LiquidGlassNavBarPatch::isIncluded,
+            new SettingsGroup("All surfaces",
+                    "Enable Liquid Glass across the entire app and upgrade frosted blur to refracting Liquid Glass.",
+                    APPLY_ALL_LIQUID_GLASS, FROSTED_AS_LIQUID),
             new SettingsGroup("Header", "Works together with the navigation bar, which needs to be on.",
                     HEADER_BLUR, GLASS_HEADER_BUTTONS.shownWhen(HEADER_BLUR),
                     WHITE_HEADER_TITLE.shownWhen(HEADER_BLUR)),
@@ -233,7 +237,55 @@ public final class LiquidGlassNavBarPatch {
 
     /** Whether the floating bar is on, in either style. */
     public static boolean barActive() {
-        return SETTINGS.isActive();
+        return isIncluded() && SETTINGS.isActive();
+    }
+
+    public static boolean headerBlurActive() {
+        return isIncluded() && barActive() && effect(HEADER_BLUR);
+    }
+
+    public static boolean headerButtonsActive() {
+        return headerBlurActive() && effect(GLASS_HEADER_BUTTONS);
+    }
+
+    public static boolean shareMenuActive() {
+        return isIncluded() && effect(GLASS_SHARE_MENU);
+    }
+
+    public static boolean commentsActive() {
+        return isIncluded() && effect(GLASS_COMMENTS);
+    }
+
+    public static boolean frostedAsLiquid() {
+        return isIncluded() && FROSTED_AS_LIQUID.get();
+    }
+
+    /** Turns on (or off) Liquid Glass across every supported surface without clashing with HushGram. */
+    public static void applyEverywhere(boolean on) {
+        if (on) {
+            SETTINGS.enabled.set(true);
+            SOLID.set(false);
+            EFFECTS.enabled.set(true);
+            FROSTED_AS_LIQUID.set(true);
+            EXTEND_CONTENT.set(true);
+            BLUR_VIDEOS.set(true);
+            GLASSY_PILL.set(true);
+            GLASS_WHILE_DRAGGING.set(true);
+            HEADER_BLUR.set(true);
+            GLASS_HEADER_BUTTONS.set(true);
+            REELS_BLUR.set(true);
+            REELS_CLEAR_GLASS.set(true);
+            GLASS_SHARE_MENU.set(true);
+            GLASS_COMMENTS.set(true);
+            app.southstar21.extension.instagram.compat.HushGram.setBool("hushgram_glass_tab_bar", false);
+            app.southstar21.extension.instagram.compat.HushGram.setBool("hushgram_glass_chat", true);
+            app.southstar21.extension.instagram.compat.HushGram.setBool("hushgram_glass_chat_top_bar", true);
+            app.southstar21.extension.instagram.compat.HushGram.setBool("hushgram_glass_chat_buttons", true);
+            app.southstar21.extension.instagram.compat.HushGram.setBool("hushgram_glass_story_reply_box", true);
+            app.southstar21.extension.instagram.compat.HushGram.setBool("hushgram_glass_menus", true);
+            app.southstar21.extension.instagram.compat.HushGram.setBool("hushgram_glass_story_edges", true);
+            app.southstar21.extension.instagram.compat.HushGram.setBool("hushgram_glass_activity_edges", true);
+        }
     }
 
     /**

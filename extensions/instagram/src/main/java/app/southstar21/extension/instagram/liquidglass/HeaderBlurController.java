@@ -99,8 +99,11 @@ final class HeaderBlurController {
         int base;
         long stepAt;
         long buttonsFoundAt;
-        /** Scroll speed tracking: a list item and where it was last frame. */
+        long lastBlurInvalidateAt;
+        float lastScrollFraction = -1f;
+        /** Smoothed reveal (0..1) so RecyclerView item recycling near the top never flickers the glass discs. */
         float reveal;
+        long revealAt;
         /** The header row's fill while the stories tray hangs below it (see trayColor). */
         final ColorDrawable solid = new ColorDrawable();
         /** The white we give the title and its chevron. */
@@ -388,7 +391,12 @@ final class HeaderBlurController {
         h.blur.setBackgroundColorBehind(colorBehind(h.page, dark));
         h.snapshotRegion.set(0, -inset, h.page.getWidth(), -inset + height);
         h.snapshots.update(h.snapshotRegion);
-        h.blur.invalidate();
+        long nowMs = SystemClock.uptimeMillis();
+        if (relaidOut || Math.abs(strength - h.lastScrollFraction) > 0.002f || nowMs - h.lastBlurInvalidateAt >= 48) {
+            h.lastScrollFraction = strength;
+            h.lastBlurInvalidateAt = nowMs;
+            h.blur.invalidate();
+        }
     }
 
     /**
@@ -480,7 +488,18 @@ final class HeaderBlurController {
      */
     private float updateReveal(Header h, long now) {
         View list = h.scroller != null ? h.scroller.get() : null;
-        h.reveal = list == null ? 0f : scrolledFraction(list, Math.round(REVEAL_RANGE_DP * density));
+        float target = list == null ? 0f : scrolledFraction(list, Math.round(REVEAL_RANGE_DP * density));
+        if (target < 0.02f) target = 0f;
+        else if (target > 0.98f) target = 1f;
+        float dt = h.revealAt == 0 ? 1f : Math.max(0f, Math.min(50f, now - h.revealAt));
+        h.revealAt = now;
+        if (Math.abs(target - h.reveal) <= 0.01f) {
+            h.reveal = target;
+        } else {
+            // Smooth exponential ease (~28% per 60Hz frame) eliminates 1-frame RecyclerView offset flicker.
+            h.reveal += (target - h.reveal) * (1f - (float) Math.pow(0.72, dt / 16.667f));
+            for (View button : h.buttons) button.postInvalidateOnAnimation();
+        }
         return h.reveal;
     }
 

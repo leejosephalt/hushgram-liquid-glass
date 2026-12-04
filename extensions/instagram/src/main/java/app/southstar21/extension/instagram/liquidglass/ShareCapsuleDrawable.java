@@ -98,9 +98,10 @@ final class ShareCapsuleDrawable extends Drawable implements Drawable.Callback {
             return;
         }
         float r;
+        boolean liquid = LiquidGlassNavBarPatch.frostedAsLiquid();
         int fillColor = dark
-                ? Color.argb(pressed ? 0x40 : 0x26, 0xFF, 0xFF, 0xFF)
-                : Color.argb(pressed ? 0x30 : 0x18, 0x00, 0x00, 0x00);
+                ? Color.argb(pressed ? (liquid ? 0x32 : 0x40) : (liquid ? 0x14 : 0x26), 0xFF, 0xFF, 0xFF)
+                : Color.argb(pressed ? (liquid ? 0x28 : 0x30) : (liquid ? 0x10 : 0x18), liquid ? 0xFF : 0x00, liquid ? 0xFF : 0x00, liquid ? 0xFF : 0x00);
         fill.setColor(fillColor);
         float left = b.left + insets.left, right = b.right - insets.right;
         float top = b.top + insets.top, bottom = b.bottom - insets.bottom;
@@ -111,13 +112,14 @@ final class ShareCapsuleDrawable extends Drawable implements Drawable.Callback {
 
         if (rimShader == null || rimDark != dark) {
             rimDark = dark;
-            int rimTop = dark ? Color.argb(0x60, 0xFF, 0xFF, 0xFF) : Color.argb(0xF0, 0xFF, 0xFF, 0xFF);
-            int mid = dark ? Color.argb(0x14, 0xFF, 0xFF, 0xFF) : Color.argb(0x60, 0xFF, 0xFF, 0xFF);
-            int rimBottom = dark ? Color.argb(0x4A, 0xFF, 0xFF, 0xFF) : Color.argb(0xC0, 0xFF, 0xFF, 0xFF);
+            int rimTop = dark ? Color.argb(liquid ? 0x8A : 0x60, 0xFF, 0xFF, 0xFF) : Color.argb(0xF8, 0xFF, 0xFF, 0xFF);
+            int mid = dark ? Color.argb(liquid ? 0x22 : 0x14, 0xFF, 0xFF, 0xFF) : Color.argb(0x70, 0xFF, 0xFF, 0xFF);
+            int rimBottom = dark ? Color.argb(liquid ? 0x66 : 0x4A, 0xFF, 0xFF, 0xFF) : Color.argb(0xD8, 0xFF, 0xFF, 0xFF);
             rimShader = new LinearGradient(0, 0, 0, 1, new int[]{rimTop, mid, rimBottom},
                     new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
             rim.setShader(rimShader);
         }
+        rim.setStrokeWidth(liquid ? stroke * 1.3f : stroke);
         matrix.setScale(1f, bottom - top);
         matrix.postTranslate(0f, top);
         rimShader.setLocalMatrix(matrix);

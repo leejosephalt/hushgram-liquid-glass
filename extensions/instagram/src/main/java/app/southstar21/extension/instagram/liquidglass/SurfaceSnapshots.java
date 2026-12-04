@@ -55,6 +55,8 @@ final class SurfaceSnapshots {
     private static long pausedUntil;
     /** How long to wait before trying again to copy a surface that had nothing to copy. */
     private static final long RETRY_MS = 3000;
+    /** Minimum interval between successful GPU PixelCopy readbacks per surface (~12 fps). */
+    private static final long MIN_COPY_MS = 80;
 
     private static final class Entry {
         final WeakReference<SurfaceView> view;
@@ -63,6 +65,7 @@ final class SurfaceSnapshots {
         boolean inFlight;
         /** When copying may be tried again after a failure; logged once per surface. */
         long retryAt;
+        long lastCopyAt;
         boolean failureLogged;
 
         Entry(SurfaceView view) {
@@ -102,7 +105,8 @@ final class SurfaceSnapshots {
             SurfaceView view = entry.view.get();
             if (!usable(view) || !visibleBounds(view)) continue;
             if (!RectF.intersects(clip, region)) continue;
-            if (now < entry.retryAt) continue;
+            if (now < entry.retryAt || now - entry.lastCopyAt < MIN_COPY_MS) continue;
+            entry.lastCopyAt = now;
             request(entry, view);
         }
     }

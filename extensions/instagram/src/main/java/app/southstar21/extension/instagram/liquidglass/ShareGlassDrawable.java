@@ -18,6 +18,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.RenderEffect;
 import android.graphics.RenderNode;
+import android.graphics.RuntimeShader;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
@@ -47,11 +48,42 @@ final class ShareGlassDrawable extends Drawable {
     static final float CORNER_DP = 30f;
     /** A thick frosted material: the feed behind shows as soft color only. */
     private static final float BLUR_DP = 44f;
+    /** Clearer blur when upgraded to refracting Liquid Glass. */
+    private static final float LIQUID_BLUR_DP = 16f;
     /** The backdrop is recorded and blurred at this fraction of the screen's resolution. */
-    private static final float SCALE = 0.4f;
+    private static final float SCALE = 0.32f;
     /** How far down the top rim and sheen run. */
     private static final float RIM_FADE_DP = 28f;
     private static final float SHEEN_DP = 90f;
+
+    private static final String SHEET_REFRACT_SHADER =
+            "uniform shader content;\n" +
+            "uniform float2 size;\n" +
+            "uniform float radius;\n" +
+            "uniform float bezel;\n" +
+            "uniform float strength;\n" +
+            "half4 main(float2 p) {\n" +
+            "  float2 hs = float2(size.x * 0.5, size.y * 0.5 + radius);\n" +
+            "  float2 c = float2(size.x * 0.5, size.y * 0.5 + radius);\n" +
+            "  float2 q = abs(p - c) - hs + radius;\n" +
+            "  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;\n" +
+            "  float t = clamp(1.0 + d / max(bezel, 1.0), 0.0, 1.0);\n" +
+            "  if (t <= 0.001) return content.eval(p);\n" +
+            "  float e = 1.0;\n" +
+            "  float2 qx1 = abs(p + float2(e, 0.0) - c) - hs + radius;\n" +
+            "  float2 qx0 = abs(p - float2(e, 0.0) - c) - hs + radius;\n" +
+            "  float2 qy1 = abs(p + float2(0.0, e) - c) - hs + radius;\n" +
+            "  float2 qy0 = abs(p - float2(0.0, e) - c) - hs + radius;\n" +
+            "  float dx = (length(max(qx1, 0.0)) + min(max(qx1.x, qx1.y), 0.0)) - (length(max(qx0, 0.0)) + min(max(qx0.x, qx0.y), 0.0));\n" +
+            "  float dy = (length(max(qy1, 0.0)) + min(max(qy1.x, qy1.y), 0.0)) - (length(max(qy0, 0.0)) + min(max(qy0.x, qy0.y), 0.0));\n" +
+            "  float2 n = float2(dx, dy) / max(length(float2(dx, dy)), 1e-4);\n" +
+            "  float bend = t * t * (3.0 - 2.0 * t);\n" +
+            "  float2 off = n * bend * strength;\n" +
+            "  half4 mid = content.eval(p + off);\n" +
+            "  half r = content.eval(p + off * 1.06).r;\n" +
+            "  half b = content.eval(p + off * 0.94).b;\n" +
+            "  return half4(r, mid.g, b, mid.a);\n" +
+            "}\n";
 
     private final View host;
     private final float density;
@@ -70,9 +102,12 @@ final class ShareGlassDrawable extends Drawable {
     private boolean shadersDark;
 
     private RenderNode backdrop;
+    private RenderNode refractedNode;
     private RenderNode sheet;
+    private RuntimeShader refractShader;
     private RenderEffect effect;
     private int effectBlur = -1;
+    private int refractW = -1, refractH = -1;
     private final Outline outline = new Outline();
     private int outlineW = -1, outlineH = -1;
     private int drawnH;
@@ -146,7 +181,8 @@ final class ShareGlassDrawable extends Drawable {
         canvas.restoreToCount(save);
     }
 
-    private int materialAlpha() {
+    private int materialAlpha(boolean liquidMode) {
+        if (liquidMode) return dark ? 0x76 : 0x86;
         return dark ? 0xB8 : 0xC4;
     }
 
@@ -156,7 +192,8 @@ final class ShareGlassDrawable extends Drawable {
             backdrop = new RenderNode("ShareGlassBackdrop");
             sheet = new RenderNode("ShareGlass");
         }
-        float blur = BLUR_DP * density;
+        boolean liquidMode = LiquidGlassNavBarPatch.frostedAsLiquid();
+        float blur = (liquidMode ? LIQUID_BLUR_DP : BLUR_DP) * density;
         // What the blur reaches past the sheet's edges, limited to the window.
         View root = host.getRootView();
         float left = Math.max(-blur, -loc[0]);
@@ -202,42 +239,71 @@ final class ShareGlassDrawable extends Drawable {
             sheet.setOutline(outline);
             sheet.setClipToOutline(true);
         }
+        boolean useRefract = liquidMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU;
+        if (useRefract) {
+            if (refractedNode == null) {
+                refractedNode = new RenderNode("ShareGlassRefract");
+                refractShader = new RuntimeShader(SHEET_REFRACT_SHADER);
+            }
+            refractedNode.setPosition(0, 0, w, h);
+            if (w != refractW || h != refractH) {
+                refractW = w;
+                refractH = h;
+                refractShader.setFloatUniform("size", w, h);
+                refractShader.setFloatUniform("radius", r);
+                refractShader.setFloatUniform("bezel", 22f * density);
+                refractShader.setFloatUniform("strength", -14f * density);
+                refractedNode.setRenderEffect(RenderEffect.createRuntimeShaderEffect(refractShader, "content"));
+            }
+            RecordingCanvas lrc = refractedNode.beginRecording(w, h);
+            try {
+                lrc.translate(left, top);
+                lrc.scale(1f / SCALE, 1f / SCALE);
+                lrc.drawRenderNode(backdrop);
+            } finally {
+                refractedNode.endRecording();
+            }
+        }
         RecordingCanvas sc = sheet.beginRecording(w, h);
         try {
-            int save = sc.save();
-            sc.translate(left, top);
-            sc.scale(1f / SCALE, 1f / SCALE);
-            sc.drawRenderNode(backdrop);
-            sc.restoreToCount(save);
+            if (useRefract) {
+                sc.drawRenderNode(refractedNode);
+            } else {
+                int save = sc.save();
+                sc.translate(left, top);
+                sc.scale(1f / SCALE, 1f / SCALE);
+                sc.drawRenderNode(backdrop);
+                sc.restoreToCount(save);
+            }
 
             NavbarStyle style = NavbarStyle.get();
-            tintPaint.setColor(style.material(dark, materialAlpha()));
+            tintPaint.setColor(style.material(dark, materialAlpha(liquidMode)));
             sc.drawRect(0, 0, w, h, tintPaint);
-            drawSheenAndRim(sc, w, h, r);
+            drawSheenAndRim(sc, w, h, r, liquidMode);
         } finally {
             sheet.endRecording();
         }
         drawnH = h;
     }
 
-    private void drawSheenAndRim(Canvas c, int w, int h, float r) {
+    private void drawSheenAndRim(Canvas c, int w, int h, float r, boolean liquidMode) {
         if (sheenShader == null || shadersDark != dark) {
             shadersDark = dark;
             sheenShader = new LinearGradient(0, 0, 0, 1,
-                    Color.argb(dark ? 0x10 : 0x30, 0xFF, 0xFF, 0xFF), Color.TRANSPARENT, Shader.TileMode.CLAMP);
+                    Color.argb(dark ? 0x1A : 0x3A, 0xFF, 0xFF, 0xFF), Color.TRANSPARENT, Shader.TileMode.CLAMP);
             rimShader = new LinearGradient(0, 0, 0, 1,
-                    Color.argb(dark ? 0x60 : 0xF0, 0xFF, 0xFF, 0xFF), Color.TRANSPARENT, Shader.TileMode.CLAMP);
+                    Color.argb(dark ? 0x88 : 0xFF, 0xFF, 0xFF, 0xFF), Color.TRANSPARENT, Shader.TileMode.CLAMP);
             sheenPaint.setShader(sheenShader);
             rimPaint.setShader(rimShader);
         }
-        float sheen = SHEEN_DP * density;
+        float sheen = (liquidMode ? 120f : SHEEN_DP) * density;
         matrix.setScale(1f, sheen);
         sheenShader.setLocalMatrix(matrix);
         c.drawRect(0, 0, w, Math.min(h, sheen), sheenPaint);
 
-        float stroke = Math.max(1f, 0.8f * density);
+        float stroke = Math.max(1f, (liquidMode ? 1.15f : 0.8f) * density);
         rimPaint.setStrokeWidth(stroke);
-        float fade = RIM_FADE_DP * density;
+        float fade = (liquidMode ? 48f : RIM_FADE_DP) * density;
         matrix.setScale(1f, fade);
         rimShader.setLocalMatrix(matrix);
         float half = stroke / 2f;

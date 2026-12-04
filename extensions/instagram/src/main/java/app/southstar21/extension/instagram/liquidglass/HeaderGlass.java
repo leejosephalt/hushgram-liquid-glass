@@ -170,7 +170,8 @@ final class HeaderGlass {
     private final ArrayList<GlassButtonDrawable> drops;
 
     private RenderNode shared;
-    private RenderEffect blur;
+    private RenderEffect blurFrost, blurLiquid;
+    private boolean lastLiquidMode;
     private int width, height;
     /** The shared backdrop has to be recorded again for this frame. */
     private boolean stale;
@@ -248,7 +249,8 @@ final class HeaderGlass {
             n++;
         }
 
-        float strength = 5f * density;
+        boolean liquidMode = LiquidGlassNavBarPatch.frostedAsLiquid();
+        float strength = (liquidMode ? 8.5f : 5f) * density;
         float pad = (float) Math.ceil(Math.max(14f * density, strength * 1.1f + 2f) + (n > 0 ? reach : 0f));
         float c = r + pad;
         int size = (int) Math.ceil(2f * c);
@@ -257,16 +259,17 @@ final class HeaderGlass {
         Arrays.fill(u, 0f);
         put(u, 0, c, c, r, clamp01(self.press.value));
         for (int i = 0; i < n; i++) put(u, 4 * (i + 1), c + nx[i], c + ny[i], nr[i], np[i]);
+        float fillAlpha = liquidMode ? (self.dark ? 0.36f : 0.42f) : 0.80f;
         if (self.dark) {
-            put(u, 16, 0.24f, 0.24f, 0.26f, 0.80f);
-            u[20] = 1.0f;
+            put(u, 16, 0.20f, 0.20f, 0.23f, fillAlpha);
+            u[20] = liquidMode ? 1.06f : 1.0f;
             u[21] = 0.03f;
             u[22] = 0f;
         } else {
-            put(u, 16, 1f, 1f, 1f, 0.80f);
-            u[20] = 1.08f;
+            put(u, 16, 1f, 1f, 1f, fillAlpha);
+            u[20] = liquidMode ? 1.12f : 1.08f;
             u[21] = 0.025f;
-            u[22] = 0.08f;
+            u[22] = liquidMode ? 0.05f : 0.08f;
         }
         u[23] = clamp01(self.reveal);
         boolean tilt = NavbarStyle.get().tiltLight;
@@ -290,17 +293,20 @@ final class HeaderGlass {
             self.shader.setColorUniform("sdrWhite", android.graphics.Color.WHITE);
             self.shader.setFloatUniform("k", k);
             self.shader.setFloatUniform("kPress", kPress);
-            self.shader.setFloatUniform("bezel", 8f * density);
-            self.shader.setFloatUniform("strength", strength);
             self.shader.setFloatUniform("dp", density);
-            if (blur == null) {
-                float radius = 9f * density;
-                blur = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP);
-            }
         }
-        // Only a change of what the shader is given needs a new effect.
-        if (!self.uniformsSet || !Arrays.equals(u, self.lastUniforms)) {
+        if (blurFrost == null) {
+            float rf = 9f * density;
+            blurFrost = RenderEffect.createBlurEffect(rf, rf, Shader.TileMode.CLAMP);
+            float rl = 3.5f * density;
+            blurLiquid = RenderEffect.createBlurEffect(rl, rl, Shader.TileMode.CLAMP);
+        }
+        // Only a meaningful change of what the shader is given needs a new RenderEffect chain.
+        if (!self.uniformsSet || liquidMode != lastLiquidMode || uniformsChanged(u, self.lastUniforms)) {
+            lastLiquidMode = liquidMode;
             RuntimeShader s = self.shader;
+            s.setFloatUniform("bezel", (liquidMode ? 10.5f : 8f) * density);
+            s.setFloatUniform("strength", strength);
             for (int i = 0; i < 4; i++) s.setFloatUniform(DROP_NAMES[i], u[4 * i], u[4 * i + 1], u[4 * i + 2], u[4 * i + 3]);
             s.setFloatUniform("tint", u[16], u[17], u[18], u[19]);
             s.setFloatUniform("lift", u[20], u[21]);
@@ -311,7 +317,8 @@ final class HeaderGlass {
             s.setFloatUniform("glintOpp", u[30], u[31]);
             // Blur first, then the lens.
             self.effect = RenderEffect.createChainEffect(
-                    RenderEffect.createRuntimeShaderEffect(s, "content"), blur);
+                    RenderEffect.createRuntimeShaderEffect(s, "content"),
+                    liquidMode ? blurLiquid : blurFrost);
             self.node.setRenderEffect(self.effect);
             System.arraycopy(u, 0, self.lastUniforms, 0, UNIFORMS);
             self.uniformsSet = true;
@@ -340,6 +347,13 @@ final class HeaderGlass {
         u[at + 1] = b;
         u[at + 2] = c;
         u[at + 3] = d;
+    }
+
+    private static boolean uniformsChanged(float[] a, float[] b) {
+        for (int i = 0; i < UNIFORMS; i++) {
+            if (Math.abs(a[i] - b[i]) > 0.004f) return true;
+        }
+        return false;
     }
 
     private static float clamp01(float v) {

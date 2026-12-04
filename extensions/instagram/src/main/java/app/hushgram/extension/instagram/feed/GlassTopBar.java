@@ -347,7 +347,8 @@ public final class GlassTopBar {
     }
 
     static boolean switchedOn() {
-        return Utils.settingsReady() && Settings.SEE_THROUGH_HOME_TOP_BAR.get();
+        return Utils.settingsReady() && Settings.SEE_THROUGH_HOME_TOP_BAR.get()
+                && !app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.headerBlurActive();
     }
 
     /** Whether [header] has the glass showing now. */

@@ -130,9 +130,16 @@ public final class Compatibility {
 
     /** Whether HushGram's Glass tab bar is on next to the navigation bar, which hides the tab bar. */
     static boolean glassTabBarClash() {
-        if (!HushGram.installed() || HushGram.paused()) return false;
-        for (Clash clash : all()) if (clash.id.equals(GLASS_TAB_BAR)) return clash.active();
+        // HushGram's GlassTabBar automatically yields when LiquidGlassNavBarPatch.barActive() is on.
         return false;
+    }
+
+    /** Automatically turns off HushGram's clashing Glass tab bar switch whenever our bar is active. */
+    public static void suppressClashingTabBar() {
+        if (!HushGram.installed() || !LiquidGlassNavBarPatch.barActive()) return;
+        if (HushGram.bool("hushgram_glass_tab_bar", false)) {
+            HushGram.reset("hushgram_glass_tab_bar");
+        }
     }
 
     /**
@@ -141,6 +148,7 @@ public final class Compatibility {
      */
     public static void onFocus(Activity activity) {
         if (!HushGram.installed()) return;
+        suppressClashingTabBar();
         ClashBadge.update(activity);
         ClashWarning.watch(activity);
     }
@@ -197,6 +205,7 @@ public final class Compatibility {
         if (checkedThisRun) return;
         checkedThisRun = true;
         if (!HushGram.installed()) return;
+        suppressClashingTabBar();
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             try {
                 if (activity.isFinishing() || activity.isDestroyed()) return;

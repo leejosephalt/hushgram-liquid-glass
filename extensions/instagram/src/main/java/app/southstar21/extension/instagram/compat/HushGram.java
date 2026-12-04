@@ -16,7 +16,7 @@ import app.southstar21.extension.instagram.settings.Settings;
  * store a value equal to its default, so a missing key means the default. Which of its patches
  * were applied is answered by its {@code SettingsStatus} class, one static method per patch.
  */
-final class HushGram {
+public final class HushGram {
     private static final String STATUS_CLASS = "app.hushgram.extension.instagram.settings.SettingsStatus";
     private static final String ENTRY_CLASS = "app.hushgram.extension.instagram.settings.SettingsEntry";
     /** Holds every HushGram setting as a static field, so loading it registers them all. */
@@ -94,6 +94,27 @@ final class HushGram {
         }
         SharedPreferences prefs = preferences();
         return prefs != null && prefs.edit().remove(key).commit();
+    }
+
+    /** Sets HushGram's boolean setting {@code key} both in memory (if loaded) and in preferences. */
+    public static void setBool(String key, boolean value) {
+        ClassLoader loader = HushGram.class.getClassLoader();
+        try {
+            Class.forName(SETTINGS_CLASS, true, loader);
+            Class<?> setting = Class.forName(SETTING_CLASS, true, loader);
+            Object found = setting.getMethod("getSettingFromPath", String.class).invoke(null, key);
+            if (found != null) {
+                for (Method m : found.getClass().getMethods()) {
+                    if ("saveValue".equals(m.getName()) && m.getParameterCount() == 1) {
+                        m.invoke(found, Boolean.valueOf(value));
+                        return;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        SharedPreferences prefs = preferences();
+        if (prefs != null) prefs.edit().putBoolean(key, value).apply();
     }
 
     static boolean bool(String key, boolean defaultValue) {
