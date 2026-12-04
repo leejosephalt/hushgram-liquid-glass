@@ -156,8 +156,8 @@ public final class LiquidGlassNavBarPatch {
             "Apply Liquid Glass everywhere",
             "Turns on Liquid Glass across every supported bar, header, button, sheet, Reel, and chat surface at once.",
             true, false)
-            .help("One switch to enable Liquid Glass everywhere: floating Liquid Glass tab bar, header blur & glass buttons, Reels glass, share & comments sheets, frosted-to-Liquid upgrade, and HushGram's chat/story/menu glass (while keeping HushGram's clashing tab bar off). Restart Instagram after toggling.")
-            .onChanged(LiquidGlassNavBarPatch::applyEverywhere);
+            .onChanged(LiquidGlassNavBarPatch::applyEverywhere)
+            .help("One switch to enable Liquid Glass everywhere: floating Liquid Glass tab bar, header blur & glass buttons, Reels glass, share & comments sheets, frosted-to-Liquid upgrade, and HushGram's chat/story/menu glass (while keeping HushGram's clashing tab bar off). Restart Instagram after toggling.");
 
     public static final PatchSettings SETTINGS = new PatchSettings("liquid_glass",
             "Navigation bar",
