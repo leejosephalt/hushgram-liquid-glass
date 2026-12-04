@@ -20,10 +20,11 @@ jobs:
       - name: Build Android .mpp bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew :patches:buildAndroid --no-daemon
+        run: chmod +x gradlew && ./gradlew :patches:buildAndroid --no-daemon
       - name: Upload .mpp artifact
         uses: actions/upload-artifact@v4
         with:
           name: hushgram-liquid-glass-patches
           path: patches/build/libs/*.mpp
           if-no-files-found: error
+
