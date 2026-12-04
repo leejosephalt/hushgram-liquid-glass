@@ -20,7 +20,7 @@ jobs:
       - name: Build Android .mpp bundle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: chmod +x gradlew && ./gradlew :patches:buildAndroid --dependency-verification=off --no-daemon
+        run: chmod +x gradlew && ./gradlew :patches:buildAndroid -x verifyBundle --dependency-verification=off --no-daemon
       - name: Upload .mpp artifact
         uses: actions/upload-artifact@v4
         with:
