@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-05T07:38:00",
-  "description": "## HushGram + Liquid Glass (v0.0.25-liquid-glass)\n\n### What's New\n- **Fixed refresh-rate drop after visiting Search/Explore tab**:\n  - Stop `HeaderBlurController` from enforcing/redrawing off-screen `explore_action_bar` after switching away from Search.\n  - Removed 20Hz (`48ms`) and 30Hz (`32ms`) idle `invalidate()` timers in `HeaderBlurController` and `LiquidGlassController` that voted low refresh rates into Android 15+ LTPO SurfaceFlinger.\n  - Set `View.REQUESTED_FRAME_RATE_CATEGORY_HIGH` (120Hz) on the Liquid Glass bar, lens, and decor view on API 35+, plus `preferredRefreshRate` alongside `preferredDisplayModeId` in `RefreshRate`.\n  - Re-apply highest refresh rate (`RefreshRate.reapply`) on every tab switch.\n- Includes all `v0.0.24` Liquid Glass flicker fixes, GPU optimizations, and `Apply Liquid Glass everywhere` / `Frosted glass as Liquid Glass` toggles.",
-  "download_url": "https://github.com/leejosephalt/hushgram-liquid-glass/releases/download/v0.0.25-liquid-glass/patches-0.0.25.mpp",
+  "created_at": "2026-12-05T08:20:00",
+  "description": "## HushGram + Liquid Glass (v0.0.26-liquid-glass)\n\n### What's New\n- **Mutual-exclusive tab bar toggles**: Turning on HushGram's `Glass tab bar` automatically turns off southstar21's `Navigation bar` (so all HushGram tab bar customizations apply cleanly), and turning on southstar21's `Navigation bar` turns off HushGram's `Glass tab bar`.\n- **Held message reaction overlay (no blur)**: Removed background blur completely in favor of a very light dim, added a smooth 1.045× scale-up animation on the held message, and anchored left-aligned rows at `x=0` so the sender's profile picture on the far left stays sharp and visible.\n- **New: `Hide delivered` (Messages settings)**: Drops outgoing `direct_v2/delivery_receipt/` requests so senders stay on Sent instead of Delivered.",
+  "download_url": "https://github.com/leejosephalt/hushgram-liquid-glass/releases/download/v0.0.26-liquid-glass/patches-0.0.26.mpp",
   "signature_download_url": "",
-  "version": "0.0.25"
+  "version": "0.0.26"
 }
