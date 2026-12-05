@@ -125,9 +125,18 @@ final class LiquidGlassCategory {
 
     /** The glass tab bar's switch, its sample and every row of how the pill looks. */
     private static void tabBar(PreferenceCategory glass, Context context) {
-        glass.addPreference(toggle(context, Settings.GLASS_TAB_BAR, L10n.t("Glass tab bar"),
+        android.preference.SwitchPreference barRow = toggle(context, Settings.GLASS_TAB_BAR, L10n.t("Glass tab bar"),
                 L10n.t("Draws Instagram's tab bar as a floating, rounded glass pill with a highlight on the tab "
-                        + "you're on. Restart Instagram after changing it.")));
+                        + "you're on. Turning this on switches off southstar21's Navigation bar. Restart Instagram after changing it."));
+        android.preference.Preference.OnPreferenceChangeListener prev = barRow.getOnPreferenceChangeListener();
+        barRow.setOnPreferenceChangeListener((pref, val) -> {
+            if (Boolean.TRUE.equals(val) && app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.isIncluded()) {
+                app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.SETTINGS.enabled.set(false);
+                app.southstar21.extension.instagram.liquidglass.LiquidGlassNavBarPatch.APPLY_ALL_LIQUID_GLASS.set(false);
+            }
+            return prev == null || prev.onPreferenceChange(pref, val);
+        });
+        glass.addPreference(barRow);
         GlassPreviewRow preview = new GlassPreviewRow(context);
         glass.addPreference(preview);
         glass.addPreference(toggle(context, Settings.GLASS_TAB_BAR_BLUR, L10n.t("Blur behind the tab bar"),

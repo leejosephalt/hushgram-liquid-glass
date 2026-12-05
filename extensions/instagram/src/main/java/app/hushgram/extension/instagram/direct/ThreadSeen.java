@@ -1357,6 +1357,15 @@ public final class ThreadSeen {
         return Utils.settingsReady() && Settings.READ_WITHOUT_SEEN_RECEIPT.get();
     }
 
+    /** Whether to drop outgoing {@code direct_v2/delivery_receipt/} requests. Fails open. */
+    public static boolean hideDeliveryReceipt() {
+        try {
+            return Utils.settingsReady() && Settings.HIDE_DELIVERY_RECEIPT.get();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     /** Both switches, read the same way: chats stay unread only while their receipts are held. */
     static boolean keepsUnread() {
         return switchedOn() && Settings.KEEP_CHATS_UNREAD.get();

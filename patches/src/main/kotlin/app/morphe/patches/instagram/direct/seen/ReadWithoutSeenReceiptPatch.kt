@@ -4,10 +4,12 @@
  */
 package app.morphe.patches.instagram.direct.seen
 
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.string
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.instagram.misc.extension.enableStatus
 import app.morphe.patches.instagram.direct.ghost.ghostModeEntryPatch
@@ -68,6 +70,32 @@ internal fun BytecodePatchContext.readWithoutSeenReceipt() {
     if (sent != null) writeSentSeen(sent)
     if (react != null) writeReactSeen(react)
     if (button != null) hookMarkReadButton(button)
+    holdBackDeliveryReceipts()
+}
+
+private object DeliveryReceiptFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        string("direct_v2/delivery_receipt/"),
+        string("thread_id"),
+        string("item_id"),
+        string("watermark_ts_ms"),
+    ),
+)
+
+/** Drops outgoing direct_v2/delivery_receipt/ POSTs when Hide delivered is enabled. */
+private fun BytecodePatchContext.holdBackDeliveryReceipts() {
+    val method = DeliveryReceiptFingerprint.methodOrNull ?: return
+    method.addInstructionsWithLabels(
+        0,
+        """
+            invoke-static { }, $THREAD_SEEN->hideDeliveryReceipt()Z
+            move-result v0
+            if-eqz v0, :instagram
+            return-void
+        """,
+        ExternalLabel("instagram", method.getInstruction(0)),
+    )
 }
 
 /** [holdBackThreadSeen] on the handler this build resolves to, with nothing else hooked. */

@@ -230,6 +230,14 @@ public final class LiquidGlassNavBarPatch {
                     + "sheets of frosted glass.",
                     "It's a look, like the navigation bar's. It doesn't change how anything works.");
 
+    static {
+        SETTINGS.enabled.onChanged(on -> {
+            if (Boolean.TRUE.equals(on)) {
+                app.southstar21.extension.instagram.compat.HushGram.setBool("hushgram_glass_tab_bar", false);
+            }
+        });
+    }
+
     /** Whether one of the {@link #EFFECTS} is switched on, with the entry itself on. */
     static boolean effect(BooleanSetting setting) {
         return EFFECTS.isActive() && setting.get();

@@ -95,12 +95,14 @@ public final class HeldMessageBlur {
 
     /** How often the frame is looked for while none is known, so a feed isn't searched every frame. */
     static final long SEARCH_EVERY_MS = GlassChat.SEARCH_EVERY_MS;
-    static final long FADE_MS = 160L;
-    /** The blur's radius, in dp, once faded in. */
-    static final float BLUR_DP = 14f;
-    /** How much darker a dark screen gets behind the held message, and how much lighter a light one. */
-    static final float DIM_DARK = 0.3f;
-    static final float WASH_LIGHT = 0.25f;
+    static final long FADE_MS = 200L;
+    /** No blur behind the held message so the chat stays readable; only a very light dim. */
+    static final float BLUR_DP = 0f;
+    /** Subtle smooth enlargement for the held message while reacting. */
+    static final float HOLD_SCALE = 1.045f;
+    /** Very light dim on dark screens, and light wash on light screens. */
+    static final float DIM_DARK = 0.14f;
+    static final float WASH_LIGHT = 0.10f;
 
     private static WeakReference<ViewGroup> frame = new WeakReference<>(null);
     private static long searchedAt = -SEARCH_EVERY_MS;
@@ -558,8 +560,9 @@ public final class HeldMessageBlur {
     static float levelAt(long now) {
         if (fadeFrom == fadeTo) return fadeTo;
         float part = Math.min(1f, Math.max(0f, (now - fadeStart) / (float) FADE_MS));
-        // Eased out, so the blur comes in quick and settles.
-        float eased = 1f - (1f - part) * (1f - part);
+        // Cubic ease-out so the light dim and lift settle smoothly.
+        float inv = 1f - part;
+        float eased = 1f - inv * inv * inv;
         return fadeFrom + (fadeTo - fadeFrom) * eased;
     }
 
@@ -593,7 +596,8 @@ public final class HeldMessageBlur {
             moveTo[0] = to[0];
             moveTo[1] = to[1];
         }
-        boolean still = moveTo[0] == 0f && moveTo[1] == 1f;
+        float targetScale = moveTo[1] < 1f ? moveTo[1] : HOLD_SCALE;
+        boolean still = moveTo[0] == 0f && targetScale == 1f;
         if (moved.get() != row) {
             if (still) return;
             putBack();
@@ -606,10 +610,14 @@ public final class HeldMessageBlur {
             movedFrom[4] = row.getPivotY();
             movedFrom[5] = row.getTranslationZ();
             moved = new WeakReference<>(row);
-            row.setPivotX(bubble.exactCenterX() - at[0]);
+            // Anchor left-aligned (received) rows at x=0 so scaling up expands rightward
+            // and keeps the sender's profile picture on the far left fully visible.
+            float localCenterX = bubble.exactCenterX() - at[0];
+            float rowW = row.getWidth();
+            row.setPivotX(localCenterX < rowW * 0.5f ? 0f : rowW);
             row.setPivotY(bubble.exactCenterY() - at[1]);
         }
-        float scale = 1f + (moveTo[1] - 1f) * level;
+        float scale = 1f + (targetScale - 1f) * level;
         row.setTranslationY(movedFrom[0] + moveTo[0] * level);
         row.setScaleX(movedFrom[1] * scale);
         row.setScaleY(movedFrom[2] * scale);

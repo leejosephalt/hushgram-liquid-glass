@@ -1157,6 +1157,13 @@ public class Settings extends BaseSettings {
             new BooleanSetting("hushgram_read_without_seen_receipt", FALSE);
 
     /**
+     * Outgoing delivery receipts ({@code direct_v2/delivery_receipt/}) that tell senders a DM reached
+     * this device. Off to start; when on, senders stay on Sent instead of Delivered.
+     */
+    public static final BooleanSetting HIDE_DELIVERY_RECEIPT =
+            new BooleanSetting("hushgram_hide_delivery_receipt", FALSE);
+
+    /**
      * An eye in a chat's header, beside the call buttons, that gives that chat on that account a
      * seen receipt choice of its own: follow {@link #READ_WITHOUT_SEEN_RECEIPT}, hold, or send (#13).
      * The choices themselves stay in their own file, never in an export. Read each time a receipt
