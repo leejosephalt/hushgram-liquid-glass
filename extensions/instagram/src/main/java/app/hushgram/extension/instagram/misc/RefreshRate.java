@@ -7,8 +7,11 @@ package app.hushgram.extension.instagram.misc;
 import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
+import android.content.ContextWrapper;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Display;
+import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 
@@ -98,6 +101,17 @@ public final class RefreshRate {
         if (activity != null) Utils.runOnMainThread(() -> apply(activity));
     }
 
+    /** Re-applies the highest refresh rate on the activity owning [context] (e.g. after leaving Search/Explore). */
+    public static void reapply(@Nullable Context context) {
+        while (context instanceof ContextWrapper) {
+            if (context instanceof Activity) {
+                apply((Activity) context);
+                return;
+            }
+            context = ((ContextWrapper) context).getBaseContext();
+        }
+    }
+
     /**
      * The id of the fastest mode among those with [current]'s pixel size, [current] itself when
      * nothing runs faster, or 0 (no preference) when [current] isn't in [modes]. The first of equal
@@ -154,7 +168,11 @@ public final class RefreshRate {
                 // Only a window this class set, and only while it still holds this class's request.
                 if (ours != null && params.preferredDisplayModeId == ours) {
                     params.preferredDisplayModeId = 0;
+                    params.preferredRefreshRate = 0f;
                     window.setAttributes(params);
+                }
+                if (Build.VERSION.SDK_INT >= 35) {
+                    window.getDecorView().setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT);
                 }
                 return;
             }
@@ -162,8 +180,17 @@ public final class RefreshRate {
             int[] current = new int[1];
             Mode[] modes = source.modes(activity, current);
             int id = fastestId(current[0], modes);
-            if (id == 0 || params.preferredDisplayModeId == id) return;
+            float hz = 0f;
+            if (modes != null) {
+                for (Mode m : modes) if (m != null && m.id == id) { hz = m.hertz; break; }
+            }
+            if (Build.VERSION.SDK_INT >= 35) {
+                window.getDecorView().setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_HIGH);
+            }
+            if (id == 0) return;
+            if (params.preferredDisplayModeId == id && Float.compare(params.preferredRefreshRate, hz) == 0) return;
             params.preferredDisplayModeId = id;
+            params.preferredRefreshRate = hz;
             window.setAttributes(params);
             asked.put(activity, id);
         } catch (Throwable failure) {

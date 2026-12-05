@@ -170,6 +170,11 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                     "direct_quick_snap_consumption_preview", "id", "com.instagram.android"));
         }
 
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            bar.setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_HIGH);
+            lens.setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_HIGH);
+        }
+
         android.view.Window window = BackdropSampler.windowOf(bar.getContext());
         if (window != null && !preview) TouchRouter.install(window, lens);
 
@@ -221,12 +226,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                 snapshots.update(snapshotRegion);
             }
             if (bar.getVisibility() == View.VISIBLE && !solid) {
-                long nowMs = android.os.SystemClock.uptimeMillis();
-                // Full frame rate while interacting, scrolling/shrinking, or relaid out; ~30Hz catch-up otherwise.
-                if (preview || relaidOut || lens.isDragging() || lens.isAnimating() || nowMs - lastGlassInvalidateAt >= 32) {
-                    lastGlassInvalidateAt = nowMs;
-                    glass.invalidateSelf();
-                }
+                glass.invalidateSelf();
             }
             lens.sync();
             View tab = lens.selectedTabView();
@@ -239,6 +239,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                     // frame), and keep video copies off the render thread while it draws.
                     if (headerBlur != null) headerBlur.rescanSoon();
                     SurfaceSnapshots.pauseCopies(SWITCH_COPY_PAUSE_MS);
+                    app.hushgram.extension.instagram.misc.RefreshRate.reapply(bar.getContext());
                 }
             }
             if (headerBlur != null) {

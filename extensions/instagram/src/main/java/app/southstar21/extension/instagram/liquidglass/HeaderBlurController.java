@@ -320,9 +320,12 @@ final class HeaderBlurController {
 
     private void enforce(Header h, boolean dark) {
         View wrapper = h.wrapper;
-        // Instagram may move the header to another page or drop it: undo nothing, just hide.
-        if (wrapper.getParent() != h.page || h.blur.getParent() != h.page || !h.page.isAttachedToWindow()) {
+        // Instagram may move the header to another page or hide this tab off-screen: do zero work while hidden.
+        if (wrapper.getParent() != h.page || h.blur.getParent() != h.page
+                || !h.page.isAttachedToWindow() || !h.page.isShown() || !onScreen(h.page)) {
             if (h.blur.getVisibility() != View.GONE) h.blur.setVisibility(View.GONE);
+            h.stepAt = 0;
+            h.revealAt = 0;
             return;
         }
         // Keep the blur right under the header if Instagram reorders the page.
@@ -391,12 +394,7 @@ final class HeaderBlurController {
         h.blur.setBackgroundColorBehind(colorBehind(h.page, dark));
         h.snapshotRegion.set(0, -inset, h.page.getWidth(), -inset + height);
         h.snapshots.update(h.snapshotRegion);
-        long nowMs = SystemClock.uptimeMillis();
-        if (relaidOut || Math.abs(strength - h.lastScrollFraction) > 0.002f || nowMs - h.lastBlurInvalidateAt >= 48) {
-            h.lastScrollFraction = strength;
-            h.lastBlurInvalidateAt = nowMs;
-            h.blur.invalidate();
-        }
+        h.blur.invalidate();
     }
 
     /**
